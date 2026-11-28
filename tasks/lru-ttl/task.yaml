@@ -1,0 +1,15 @@
+id: lru-ttl
+split: evolve
+tags:
+- feature
+- regression
+- time
+prompt: "Add time-based expiry to the LRUCache in cache.py, without breaking any existing behaviour:\n\
+  - `LRUCache(capacity, ttl=None, clock=time.monotonic)`: ttl is the default lifetime in seconds\n  (None\
+  \ = never expires); clock() returns seconds.\n- `put(key, value, ttl=None)`: a per-entry ttl overrides\
+  \ the default. Putting an existing key resets\n  its expiry.\n- An entry expires once clock() >= time\
+  \ it was put + its ttl. A get does NOT extend the lifetime\n  (it still refreshes LRU recency).\n- Expired\
+  \ entries behave as if absent everywhere: get returns the default, `in` is False, and len()\n  and keys()\
+  \ leave them out.\n- When putting a new key into a full cache, drop expired entries first and only evict\
+  \ the LRU live\n  entry if the cache is still full.\n- `purge()` removes expired entries and returns\
+  \ how many it removed.\n"

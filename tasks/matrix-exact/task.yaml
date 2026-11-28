@@ -1,0 +1,8 @@
+id: matrix-exact
+split: heldout
+tags:
+- feature
+- math
+prompt: 'Implement the Matrix class in matrix.py as documented.
+
+  '

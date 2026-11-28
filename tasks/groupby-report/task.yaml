@@ -1,0 +1,12 @@
+id: groupby-report
+split: heldout
+tags:
+- feature
+- bugfix
+- data
+prompt: 'Extend `group` in report.py to support everything in its docstring. It currently only has sum
+  and
+
+  count, and it crashes on some real data.
+
+  '

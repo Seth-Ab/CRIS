@@ -1,0 +1,8 @@
+id: csv-quoted-fields
+split: smoke
+tags: [bugfix, parsing]
+prompt: |
+  `parse_line` in csvlite.py breaks on quoted fields. Make it follow RFC 4180 for a single line:
+  fields may be wrapped in double quotes, quoted fields may contain commas, and a doubled quote ("")
+  inside a quoted field means a literal quote. Unquoted fields are returned as-is (no stripping).
+  An unterminated quote must raise ValueError. Do not use the csv module.

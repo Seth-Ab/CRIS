@@ -1,0 +1,9 @@
+id: env-config
+split: heldout
+tags:
+- feature
+- bugfix
+- coercion
+prompt: '`load` in config.py only handles top-level string settings. Make it implement its full docstring.
+
+  '

@@ -1,0 +1,14 @@
+id: invoice-checkout-drift
+split: evolve
+tags:
+- bugfix
+- multi-file
+- misleading-report
+prompt: 'Finance reports that invoice totals sometimes differ by a few cents from what customers actually
+  paid
+
+  at checkout. Checkout is correct. Make invoices agree with checkout for every line and for the total,
+
+  and make sure the two can''t drift apart again.
+
+  '

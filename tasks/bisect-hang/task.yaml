@@ -1,0 +1,12 @@
+id: bisect-hang
+split: evolve
+tags:
+- bugfix
+- algorithms
+- performance
+prompt: '`find_range` in search.py sometimes hangs forever, and `count_in_range` returns wrong answers
+  for
+
+  some bounds. Fix both. They must stay O(log n) per call, and must not use the bisect module.
+
+  '

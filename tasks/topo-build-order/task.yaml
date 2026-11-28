@@ -1,0 +1,8 @@
+id: topo-build-order
+split: evolve
+tags:
+- feature
+- graphs
+prompt: 'Implement `build_order` in deps.py exactly as its docstring and the CycleError docstring describe.
+
+  '

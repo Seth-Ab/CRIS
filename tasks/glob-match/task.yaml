@@ -1,0 +1,9 @@
+id: glob-match
+split: heldout
+tags:
+- feature
+- parsing
+- spec
+prompt: 'Implement `match` in globber.py as documented. Do not import fnmatch or glob.
+
+  '

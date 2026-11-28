@@ -1,0 +1,5 @@
+id: lru-cache
+split: smoke
+tags: [feature, data-structure]
+prompt: |
+  Implement the LRUCache class in cache.py according to its docstring. Do not use functools.lru_cache.

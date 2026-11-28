@@ -1,0 +1,19 @@
+[project]
+name = "cris"
+version = "0.1.0"
+description = "Per-model OpenCode Go harnesses evolved with a shared SIM memory (CRSI loop)"
+requires-python = ">=3.12"
+dependencies = ["pyyaml>=6.0", "pytest>=8.0"]
+
+[project.scripts]
+cris = "cris.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cris"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

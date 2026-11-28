@@ -1,0 +1,11 @@
+id: stack-vm
+split: heldout
+tags:
+- feature
+- bugfix
+- interpreter
+prompt: 'Finish the stack VM in vm.py so it implements everything in the `run` docstring. Some instructions
+
+  already exist; check them against the docstring too.
+
+  '

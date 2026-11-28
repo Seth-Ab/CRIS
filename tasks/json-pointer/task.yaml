@@ -1,0 +1,9 @@
+id: json-pointer
+split: evolve
+tags:
+- feature
+- parsing
+- spec
+prompt: 'Implement `parse`, `get` and `set_` in pointer.py (RFC 6901 JSON Pointer) as documented.
+
+  '

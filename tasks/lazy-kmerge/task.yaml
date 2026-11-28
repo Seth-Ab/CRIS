@@ -1,0 +1,9 @@
+id: lazy-kmerge
+split: heldout
+tags:
+- feature
+- iterators
+- laziness
+prompt: 'Implement `merge` in kmerge.py as documented. Do not use heapq.merge.
+
+  '

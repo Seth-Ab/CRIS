@@ -1,0 +1,8 @@
+id: calendar-booking
+split: heldout
+tags:
+- feature
+- intervals
+prompt: 'Implement the Calendar class in booking.py as documented.
+
+  '

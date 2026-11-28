@@ -1,0 +1,6 @@
+id: retry-decorator
+split: smoke
+tags: [feature]
+prompt: |
+  Implement the `retry` decorator in retry.py as described in its docstring, and add tests for it
+  under tests/.

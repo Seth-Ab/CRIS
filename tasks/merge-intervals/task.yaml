@@ -1,0 +1,5 @@
+id: merge-intervals
+split: smoke
+tags: [feature, algorithms]
+prompt: |
+  Implement `merge_intervals` and `total_covered` in intervals.py as documented.

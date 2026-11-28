@@ -1,0 +1,36 @@
+from pathlib import Path
+
+from cris.harness import HARNESS_DIR, harness_hash, render, system_prompt
+from cris.optimize import _allowed, extract_json
+from cris.stats import paired_bootstrap
+from cris.tasks import load_tasks
+
+
+def test_render(tmp_path: Path):
+    aid = render(HARNESS_DIR, "glm", tmp_path)
+    text = (tmp_path / ".opencode/agents" / f"{aid}.md").read_text()
+    assert text.startswith("---\n") and "model: opencode-go/" in text
+    assert "<!--" not in system_prompt(HARNESS_DIR, "glm")
+    assert (tmp_path / ".opencode/plugins/cris-params/index.ts").exists()
+    assert harness_hash(HARNESS_DIR, "glm") != harness_hash(HARNESS_DIR, "kimi")
+
+
+def test_tasks_have_checks():
+    tasks = load_tasks("all")
+    assert {t.split for t in tasks} == {"evolve", "heldout", "smoke"}
+    for t in tasks:
+        assert t.repo.is_dir() and any(t.checks.glob("test_*.py")), t.id
+
+
+def test_bootstrap():
+    base = {f"t{i}": 0.0 for i in range(10)}
+    better = {f"t{i}": 1.0 if i < 7 else 0.0 for i in range(10)}
+    assert paired_bootstrap(base, better)["lo"] > 0
+    assert paired_bootstrap(base, base)["lo"] == 0
+
+
+def test_extract_json_and_allowed():
+    assert extract_json('blah\n```json\n{"keep": [1]}\n```') == {"keep": [1]}
+    assert extract_json('x {"a": 1} y') == {"a": 1}
+    assert _allowed("overlays/glm.md", "glm") and not _allowed("overlays/kimi.md", "glm")
+    assert _allowed("base.md", "glm") and not _allowed("../config.yaml", "glm")

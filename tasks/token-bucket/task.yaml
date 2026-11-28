@@ -1,0 +1,8 @@
+id: token-bucket
+split: evolve
+tags:
+- feature
+- time
+prompt: 'Implement the TokenBucket class in ratelimit.py as documented.
+
+  '

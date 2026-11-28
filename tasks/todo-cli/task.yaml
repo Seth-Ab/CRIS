@@ -1,0 +1,12 @@
+id: todo-cli
+split: evolve
+tags:
+- feature
+- cli
+- persistence
+prompt: "Extend the todo CLI in todo.py:\n- `done <id>` marks an item done and prints `done <id>`; `remove\
+  \ <id>` deletes it and prints `removed <id>`.\n- `list --status {all,open,done}` filters (default all).\n\
+  - an unknown id prints `error: no item <id>` to the error stream and returns exit code 1.\n- main's\
+  \ signature becomes `main(argv=None, out=sys.stdout, err=sys.stderr)`; all normal output goes\n  to\
+  \ `out`, errors to `err`.\n- ids must never be reused, even after removing the most recently added item.\
+  \ Existing todo files\n  (a plain JSON list of items) must keep working.\n"

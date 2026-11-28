@@ -1,0 +1,6 @@
+id: paginate-off-by-one
+split: smoke
+tags: [bugfix]
+prompt: |
+  Users report that the last page returned by `paginate` is sometimes missing, and `page_count`
+  is wrong for some sizes. Fix the bugs in pager.py. The tests in tests/ should pass.

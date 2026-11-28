@@ -1,0 +1,12 @@
+id: stats-generator
+split: heldout
+tags:
+- bugfix
+- iterables
+- math
+prompt: '`summarize()` in stats.py returns wrong numbers when it is given a generator, and `percentile()`
+  is
+
+  inaccurate. Fix both so they match their docstrings.
+
+  '

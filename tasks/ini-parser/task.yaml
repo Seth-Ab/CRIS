@@ -1,0 +1,9 @@
+id: ini-parser
+split: evolve
+tags:
+- feature
+- parsing
+- spec
+prompt: 'Implement `parse` in iniparse.py exactly as documented.
+
+  '

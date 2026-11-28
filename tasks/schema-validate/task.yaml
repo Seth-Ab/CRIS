@@ -1,0 +1,9 @@
+id: schema-validate
+split: evolve
+tags:
+- feature
+- spec
+- recursion
+prompt: 'Implement `validate` in schema.py exactly as documented (message formats matter).
+
+  '

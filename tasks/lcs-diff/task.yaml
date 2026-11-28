@@ -1,0 +1,8 @@
+id: lcs-diff
+split: evolve
+tags:
+- feature
+- algorithms
+prompt: 'Implement `diff` in textdiff.py as documented.
+
+  '

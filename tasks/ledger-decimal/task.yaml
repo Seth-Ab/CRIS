@@ -1,0 +1,22 @@
+id: ledger-decimal
+split: evolve
+tags:
+- bugfix
+- multi-file
+- money
+prompt: 'Customers report balances that are off by a cent (depositing "0.29" shows up as $0.28), and the
+  ledger
+
+  accepts zero and negative transfers. Fix money.py and ledger.py so that:
+
+  - amounts are given as str, int or Decimal; float amounts raise TypeError (floats are the bug)
+
+  - an amount with more than 2 decimal places, or that isn''t a number, raises ValueError (never round)
+
+  - deposits and transfers must be positive (ValueError otherwise)
+
+  - unknown accounts raise KeyError, and a failed transfer leaves every balance unchanged
+
+  - balances format like "$1,234.56", negatives like "-$5.00"
+
+  '

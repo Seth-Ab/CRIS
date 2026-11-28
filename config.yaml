@@ -1,0 +1,26 @@
+# cris configuration. Per-model harness settings live in harness/models/<key>.yaml.
+
+models: [glm, kimi]          # keys into harness/models/ and harness/overlays/
+
+eval:
+  rollouts: 2                # per task per harness; paired comparison does the statistics
+  concurrency: 3             # parallel opencode runs; keep low because Go has usage caps
+  timeout_s: 600             # hard kill per rollout
+  max_rollouts_per_command: 400   # safety cap so one command can't burn the 5-hour quota
+
+optimize:
+  candidates: 4              # proposals per round
+  keep_after_screen: 2       # how many survive the selector before anything runs
+  bootstrap_samples: 5000
+  ci_level: 0.95
+  # A base.md edit affects every model, so it must not regress the other models either.
+  base_edits_check_all_models: true
+
+# Proposer and selector run OUTSIDE Go, so Go quota is spent only on policy rollouts.
+# The prompt is written to stdin; the command must print the model's reply on stdout.
+proposer:
+  command: ["claude", "-p", "--tools", "", "--model", "claude-opus-5-5"]
+  timeout_s: 900
+selector:
+  command: ["claude", "-p", "--tools", "", "--model", "claude-opus-5-5"]
+  timeout_s: 600

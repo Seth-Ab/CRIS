@@ -1,0 +1,8 @@
+id: shell-split
+split: evolve
+tags:
+- feature
+- parsing
+prompt: 'Implement `split` in cmdline.py as documented. Do not use (or import) the shlex module.
+
+  '

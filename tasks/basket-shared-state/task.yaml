@@ -1,0 +1,10 @@
+id: basket-shared-state
+split: heldout
+tags:
+- bugfix
+- classes
+prompt: 'Users see items from other people''s baskets, and merging two baskets changes the originals.
+
+  Fix basket.py and implement the behaviour its docstrings describe.
+
+  '

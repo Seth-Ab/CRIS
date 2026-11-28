@@ -1,0 +1,8 @@
+id: expr-eval
+split: evolve
+tags:
+- feature
+- parsing
+prompt: 'Implement `evaluate` in calc.py as documented.
+
+  '

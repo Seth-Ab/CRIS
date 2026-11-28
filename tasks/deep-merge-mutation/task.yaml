@@ -1,0 +1,6 @@
+id: deep-merge-mutation
+split: smoke
+tags: [bugfix]
+prompt: |
+  Callers report that their DEFAULTS dict gets corrupted after calling `deep_merge` in settings.py.
+  Fix it so neither argument is ever modified, without changing the merge behaviour otherwise.

@@ -1,0 +1,5 @@
+id: slugify
+split: smoke
+tags: [feature, strings]
+prompt: |
+  Implement `slugify` in text.py according to its docstring.

@@ -1,0 +1,6 @@
+id: parse-duration
+split: smoke
+tags: [bugfix, parsing]
+prompt: |
+  `parse_duration` in durations.py only understands hours and minutes. Extend it to the full format in
+  its docstring. Keep the existing tests passing and add tests for the new cases.
