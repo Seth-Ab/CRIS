@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="980" height="600" role="img" aria-labelledby="t d">
+  <title id="t">The cris self-improvement loop</title>
+  <desc id="d">Each model's harness is run on evolve tasks through OpenCode Go. Failures are digested, Claude proposes harness edits using a shared memory, a selector screens them, survivors are evaluated against the current harness, and a gate decides accepted, promising or rejected. Accepted edits become the new harness; every verdict is written to the shared memory that all models read.</desc>
+  <style>
+    :root { --box:#f6f8fa; --line:#d0d7de; --ink:#1f2328; --muted:#59636e; --accent:#0969da;
+            --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --mem:#ddf4ff; --memline:#54aeff; --chip:#ffffff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --box:#161b22; --line:#3d444d; --ink:#e6edf3; --muted:#9198a1; --accent:#4493f8;
+              --ok:#3fb950; --warn:#d29922; --bad:#f85149; --mem:#0d2240; --memline:#1f6feb; --chip:#0d1117; }
+    }
+    .box { fill:var(--box); stroke:var(--line); stroke-width:1.5; }
+    .go { stroke:var(--accent); stroke-width:2; }
+    .mem { fill:var(--mem); stroke:var(--memline); stroke-width:1.5; }
+    .chip { fill:var(--chip); stroke:var(--memline); stroke-width:1; }
+    .h { font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+    .b { font:13px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--muted); }
+    .s { font:12px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--muted); }
+    .m { font:12px ui-monospace,SFMono-Regular,Menlo,monospace; fill:var(--ink); }
+    .tag { font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .flow { stroke:var(--ink); stroke-width:1.75; fill:none; }
+    .memflow { stroke:var(--memline); stroke-width:1.5; fill:none; stroke-dasharray:5 4; }
+    .acc { stroke:var(--ok); stroke-width:2.5; fill:none; }
+    .ok { fill:var(--ok); } .warn { fill:var(--warn); } .bad { fill:var(--bad); } .acct { fill:var(--accent); }
+    .okl { font:600 13px system-ui,-apple-system,sans-serif; fill:var(--ok); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/></marker>
+    <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" style="fill:var(--memline)"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" style="fill:var(--ok)"/></marker>
+  </defs>
+
+  <!-- top row: run and diagnose -->
+  <rect class="box" x="30" y="50" width="200" height="100" rx="10"/>
+  <text class="h" x="46" y="80">1 · Harness</text>
+  <text class="b" x="46" y="104">per model: base.md +</text>
+  <text class="b" x="46" y="122">overlay, params, plugins</text>
+
+  <rect class="box go" x="270" y="50" width="200" height="100" rx="10"/>
+  <text class="h" x="286" y="80">2 · Run on OpenCode Go</text>
+  <text class="b" x="286" y="104">evolve tasks × rollouts</text>
+  <text class="b" x="286" y="122">scored by hidden checks</text>
+
+  <rect class="box" x="510" y="50" width="200" height="100" rx="10"/>
+  <text class="h" x="526" y="80">3 · Digest failures</text>
+  <text class="b" x="526" y="104">tool trace, diff,</text>
+  <text class="b" x="526" y="122">check output, timeouts</text>
+
+  <rect class="box" x="750" y="50" width="200" height="100" rx="10"/>
+  <text class="h" x="766" y="80">4 · Propose</text>
+  <text class="b" x="766" y="104">Claude: root causes +</text>
+  <text class="b" x="766" y="122">K candidate edits</text>
+
+  <path class="flow" d="M230,100 H266" marker-end="url(#a)"/>
+  <path class="flow" d="M470,100 H506" marker-end="url(#a)"/>
+  <path class="flow" d="M710,100 H746" marker-end="url(#a)"/>
+  <path class="flow" d="M850,150 V396" marker-end="url(#a)"/>
+
+  <!-- bottom row: screen, evaluate, decide (flows right to left) -->
+  <rect class="box" x="750" y="400" width="200" height="110" rx="10"/>
+  <text class="h" x="766" y="430">5 · Screen</text>
+  <text class="b" x="766" y="454">Claude keeps M of K</text>
+  <text class="b" x="766" y="472">before any Go quota</text>
+  <text class="b" x="766" y="490">is spent</text>
+
+  <rect class="box go" x="390" y="400" width="220" height="110" rx="10"/>
+  <text class="h" x="406" y="430">6 · Evaluate candidates</text>
+  <text class="b" x="406" y="454">paired vs current harness</text>
+  <text class="b" x="406" y="472">+ extra runs where they</text>
+  <text class="b" x="406" y="490">disagree; all models if shared</text>
+
+  <rect class="box" x="30" y="400" width="200" height="110" rx="10"/>
+  <text class="h" x="46" y="430">7 · Gate</text>
+  <circle class="ok" cx="52" cy="450" r="5"/><text class="b" x="64" y="455">accepted</text>
+  <circle class="warn" cx="52" cy="472" r="5"/><text class="b" x="64" y="477">promising</text>
+  <circle class="bad" cx="52" cy="494" r="5"/><text class="b" x="64" y="499">rejected</text>
+
+  <path class="flow" d="M750,455 H614" marker-end="url(#a)"/>
+  <path class="flow" d="M390,455 H234" marker-end="url(#a)"/>
+
+  <!-- accepted edits become the new harness -->
+  <path class="acc" d="M130,400 V154" marker-end="url(#ag)"/>
+  <text class="okl" x="142" y="262">accepted:</text>
+  <text class="s" x="142" y="280">becomes the</text>
+  <text class="s" x="142" y="296">new harness</text>
+
+  <!-- shared memory -->
+  <rect class="mem" x="270" y="190" width="450" height="170" rx="12"/>
+  <text class="h" x="290" y="218">Shared memory · sim/sim.jsonl</text>
+  <text class="s" x="290" y="236">one file for every model; each record tagged with its model</text>
+  <rect class="chip" x="290" y="248" width="410" height="26" rx="6"/>
+  <text class="tag acct" x="300" y="265">[glm]</text><text class="m" x="348" y="265">root cause: deliberates, never writes</text>
+  <rect class="chip" x="290" y="280" width="410" height="26" rx="6"/>
+  <text class="tag warn" x="300" y="297">[glm]</text><text class="m" x="348" y="297">PROMISING write-first: 30/30, −30% steps</text>
+  <rect class="chip" x="290" y="312" width="410" height="26" rx="6"/>
+  <text class="tag acct" x="300" y="329">[kimi]</text><text class="m" x="356" y="329">sees GLM's history on its first round</text>
+
+  <!-- memory traffic -->
+  <path class="memflow" d="M720,230 C755,230 775,190 790,154" marker-start="url(#am)" marker-end="url(#am)"/>
+  <text class="s" x="514" y="176">reads all · writes root causes</text>
+  <path class="memflow" d="M720,330 C755,330 778,360 795,396" marker-end="url(#am)"/>
+  <text class="s" x="640" y="384">screen against memory</text>
+  <path class="memflow" d="M232,410 C252,395 270,380 290,362" marker-end="url(#am)"/>
+  <text class="s" x="298" y="384">every verdict + metrics</text>
+
+  <!-- footer rules -->
+  <text class="s" x="30" y="550">Fix location: a root cause seen in one model goes into its overlay; one seen in two or more models goes into base.md and must not hurt any model.</text>
+  <text class="s" x="30" y="572">Overfitting guard: the accepted harness is compared with the seed on a held-out split that the loop never optimizes against.</text>
+</svg>
