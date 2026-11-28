@@ -7,7 +7,7 @@
     rejected   no benefit, or worse
 
 Cost is measured per task as the relative change in a metric (default: output + reasoning tokens,
-which is what drains the Go usage cap), averaged over the task's rollouts.
+which is what drains an API budget or usage cap), averaged over the task's rollouts.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="980" height="600" role="img" aria-labelledby="t d">
   <title id="t">The cris self-improvement loop</title>
-  <desc id="d">Each model's harness is run on evolve tasks through OpenCode Go. Failures are digested, Claude proposes harness edits using a shared memory, a selector screens them, survivors are evaluated against the current harness, and a gate decides accepted, promising or rejected. Accepted edits become the new harness; every verdict is written to the shared memory that all models read.</desc>
+  <desc id="d">Each model's harness is run on evolve tasks through an agent runtime (OpenCode) against any LLM provider. Failures are digested, Claude proposes harness edits using a shared memory, a selector screens them, survivors are evaluated against the current harness, and a gate decides accepted, promising or rejected. Accepted edits become the new harness; every verdict is written to the shared memory that all models read.</desc>
   <style>
     :root { --box:#f6f8fa; --line:#d0d7de; --ink:#1f2328; --muted:#59636e; --accent:#0969da;
             --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --mem:#ddf4ff; --memline:#54aeff; --chip:#ffffff; }
@@ -39,7 +39,7 @@
   <text class="b" x="46" y="122">overlay, params, plugins</text>
 
   <rect class="box go" x="270" y="50" width="200" height="100" rx="10"/>
-  <text class="h" x="286" y="80">2 · Run on OpenCode Go</text>
+  <text class="h" x="286" y="80">2 · Run the agents</text>
   <text class="b" x="286" y="104">evolve tasks × rollouts</text>
   <text class="b" x="286" y="122">scored by hidden checks</text>
 
@@ -62,7 +62,7 @@
   <rect class="box" x="750" y="400" width="200" height="110" rx="10"/>
   <text class="h" x="766" y="430">5 · Screen</text>
   <text class="b" x="766" y="454">Claude keeps M of K</text>
-  <text class="b" x="766" y="472">before any Go quota</text>
+  <text class="b" x="766" y="472">before any API budget</text>
   <text class="b" x="766" y="490">is spent</text>
 
   <rect class="box go" x="390" y="400" width="220" height="110" rx="10"/>

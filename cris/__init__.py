@@ -1,4 +1,4 @@
-"""cris: per-model OpenCode Go harnesses evolved with a shared Self-Improvement Memory."""
+"""cris: per-model agent harnesses (any LLM provider, run through OpenCode) evolved with a shared Self-Improvement Memory."""
 
 from pathlib import Path
 

@@ -4,7 +4,7 @@ models: [glm, kimi]          # keys into harness/models/ and harness/overlays/
 
 eval:
   rollouts: 2                # per task per harness; paired comparison does the statistics
-  concurrency: 3             # parallel opencode runs; keep low because Go has usage caps
+  concurrency: 3             # parallel opencode runs; keep under your provider's rate limits
   timeout_s: 600             # hard kill per rollout
   max_rollouts_per_command: 400   # safety cap so one command can't burn the 5-hour quota
 
@@ -21,7 +21,7 @@ optimize:
   # A base.md edit affects every model, so it must not regress the other models either.
   base_edits_check_all_models: true
 
-# Proposer and selector run OUTSIDE Go, so Go quota is spent only on policy rollouts.
+# Proposer and selector run separately from the evaluated models, so their API budget is spent only on rollouts.
 # The prompt is written to stdin; the command must print the model's reply on stdout.
 proposer:
   command: ["claude", "-p", "--tools", "", "--model", "claude-opus-5-5"]

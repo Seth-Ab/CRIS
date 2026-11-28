@@ -76,14 +76,14 @@ reuses the runner, gate and memory as they are.
 that sends each new task to the cheapest model whose harness reliably passes that type of task, and
 escalates only on failure.
 
-**Why it's useful:** it saves money and quota from day one, even if harness optimization turns out modest.
+**Why it's useful:** it saves money and API budget from day one, even if harness optimization turns out modest.
 The data is a side effect of runs we already do.
 
 **Effort:** low to start: tag tasks by type, then query `runs/results.jsonl`.
 
 ### 3. Model-upgrade CI
 
-**What:** when OpenCode Go adds a new version (GLM-5.4, Kimi-K3.2), cris automatically runs:
+**What:** when a provider ships a new model version (GLM-5.4, Kimi-K3.2), cris automatically runs:
 
 - the seed harness,
 - the carried-over harness (`carry_over`),

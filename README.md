@@ -2,14 +2,18 @@
 
 **Coding-agent harnesses that improve themselves, one per model, all learning from one shared memory.**
 
-cris runs open models (GLM, Kimi, and more) as coding agents through [OpenCode Go](https://opencode.ai/docs/go/).
-It watches where each model fails, has Claude diagnose the root cause and propose harness changes, and
+cris runs LLMs as coding agents through the [OpenCode](https://opencode.ai) agent runtime. The models can
+come from any provider OpenCode supports: a hosted API with your own key, a subscription plan, an
+OpenAI-compatible gateway or a local server. It watches where each model fails, has Claude diagnose the root cause and propose harness changes, and
 measures every change on real tasks. A change is kept only if it helps. Every diagnosis and verdict goes
 into a single memory file that all models share, so a lesson learned on GLM is visible when Kimi is tuned.
 
 This applies the Self-Improvement Memory / Continual Recursive Self-Improvement (SIM/CRSI) method from
-[arXiv 2611.18856](https://arxiv.org/abs/2611.18856). The design doc is
-[Per-Model Harnesses on OpenCode Go with SIM/CRSI](https://claude.ai/artifact/QZNzjMY7aTHSapsJncuqU6).
+[arXiv 2611.18856](https://arxiv.org/abs/2611.18856). See also the
+[original design doc](https://claude.ai/artifact/QZNzjMY7aTHSapsJncuqU6).
+
+The first experiments use GLM and Kimi, but nothing in cris is tied to them or to one provider. A model
+is one YAML file naming an OpenCode `provider/model` id (see [Models and providers](#models-and-providers)).
 
 ## Why per-model harnesses
 
@@ -25,7 +29,8 @@ This applies the Self-Improvement Memory / Continual Recursive Self-Improvement 
 
 ![The cris self-improvement loop](docs/crsi-loop.svg)
 
-Steps with a blue border (2 and 6) are the only ones that spend OpenCode Go quota. Claude runs outside Go.
+Steps with a blue border (2 and 6) are the only ones that spend the evaluated models' API budget. The
+proposer and selector (Claude by default) run separately and are billed separately.
 
 1. **Harness.** For each model it is `base.md` (shared) + `overlays/<model>.md` + `models/<model>.yaml`
    (model id, steps, temperature) + plugins. It is rendered into an OpenCode agent inside each task
@@ -36,7 +41,7 @@ Steps with a blue border (2 and 6) are the only ones that spend OpenCode Go quot
 4. **Propose.** Claude reads the harness, the failure digests and the **whole shared memory**. It names
    root causes and proposes K small harness edits.
 5. **Screen.** A second Claude call keeps the M edits most likely to generalize. It drops overfitting,
-   broken file formats and repeats of failed ideas, all before any quota is spent.
+   broken file formats and repeats of failed ideas, all before any API budget is spent.
 6. **Evaluate.** Each surviving edit runs on the same tasks as the current harness (a paired comparison).
    Tasks where the two disagree get extra runs. An edit to a shared file (`base.md`, plugins) is also
    tested on every other model.
@@ -73,7 +78,7 @@ that worked.
 
 ## Results so far
 
-**GLM round 1** (2026-11-27, `opencode-go/glm-5.3`, 15 evolve tasks × 2 runs):
+**GLM round 1** (2026-11-27, GLM-5.3, 15 evolve tasks × 2 runs):
 
 | Harness | Passed | Mean steps | Median time | Output tokens / run |
 |---|---|---|---|---|
@@ -138,7 +143,28 @@ config.yaml              models, rollouts, concurrency, budget cap, gate thresho
    `runs/results.jsonl`. Results are cached by (task, model, harness hash, run index), so an unchanged
    harness is never re-run.
 
-Runs use your logged-in OpenCode account (`opencode auth list`).
+Runs use whatever credentials OpenCode has for the model's provider (`opencode auth list`).
+
+## Models and providers
+
+A model is a file in `harness/models/<key>.yaml`, plus its key in `config.yaml` under `models`:
+
+```yaml
+model: <provider>/<model-id>   # any id `opencode models` lists
+steps: 40                      # max agent steps per run
+temperature: null              # null = provider default; set by the cris-params plugin
+```
+
+- **Credentials:** run `opencode auth login` for the provider, or set the provider's API-key environment
+  variable (for example `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`). A local or self-hosted
+  OpenAI-compatible server is configured in OpenCode as a custom provider.
+- **Adding a model:** create the YAML file, add its key to `config.yaml`, and create an empty
+  `harness/overlays/<key>.md`. Its first optimize round sees everything already in the shared memory.
+- **Mixing providers is fine.** Results, harness hashes and memory records are keyed by the cris model
+  key, not by the provider.
+- **The proposer and selector** are configured separately (`optimize.proposer` / `optimize.selector`
+  in `config.yaml`). The default is the `claude` CLI, but any command that reads a prompt and prints a
+  reply works.
 
 ## Commands
 
@@ -159,12 +185,15 @@ uv run pytest                                        # cris's own unit tests
 
 ## Budget and safety
 
-- **Go has usage caps** (roughly $12 per 5 hours). `eval.max_rollouts_per_command` stops any command
-  before it schedules more runs than its cap.
+- **Every provider limits you somehow:** per-token billing, rate limits, or a subscription usage cap.
+  `eval.max_rollouts_per_command` stops any command before it schedules more runs than its cap, and
+  `eval.concurrency` keeps parallel runs under rate limits.
 - **What a round costs:** about `evolve tasks × runs × (1 + kept candidates)`. That is 15 × 2 × 3 = 90 runs,
   plus a few extra runs where results disagree, plus the other models when a shared file changes.
-- **Claude never touches Go quota.** The proposer and selector run through `claude -p` with tools
-  disabled, so they only reason over the prompt.
+- **The optimizer never spends the evaluated models' budget.** The proposer and selector run through
+  their own command (by default `claude -p` with tools disabled), so they only reason over the prompt.
+- **Token counts come from the runtime's events,** so the cost-based gate works the same whether a
+  provider bills per token or not.
 
 ## Roadmap
 

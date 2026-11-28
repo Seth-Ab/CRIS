@@ -9,7 +9,7 @@ from cris.tasks import load_tasks
 def test_render(tmp_path: Path):
     aid = render(HARNESS_DIR, "glm", tmp_path)
     text = (tmp_path / ".opencode/agents" / f"{aid}.md").read_text()
-    assert text.startswith("---\n") and "model: opencode-go/" in text
+    assert text.startswith("---\n") and "\nmodel: " in text
     assert "<!--" not in system_prompt(HARNESS_DIR, "glm")
     assert (tmp_path / ".opencode/plugins/cris-params/index.ts").exists()
     assert harness_hash(HARNESS_DIR, "glm") != harness_hash(HARNESS_DIR, "kimi")

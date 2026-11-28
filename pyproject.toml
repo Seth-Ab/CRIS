@@ -1,7 +1,7 @@
 [project]
 name = "cris"
 version = "0.1.0"
-description = "Per-model OpenCode Go harnesses evolved with a shared SIM memory (CRSI loop)"
+description = "Per-model LLM agent harnesses evolved with a shared SIM memory (CRSI loop)"
 requires-python = ">=3.12"
 dependencies = ["pyyaml>=6.0", "pytest>=8.0"]
 
