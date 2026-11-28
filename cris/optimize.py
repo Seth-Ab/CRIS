@@ -18,9 +18,9 @@ import time
 from pathlib import Path
 
 from . import sim
-from .evaluate import RUNS_DIR, evaluate, per_task_scores, summary
-from .harness import HARNESS_DIR, copy_harness, harness_files, snapshot
-from .stats import paired_bootstrap
+from .evaluate import RUNS_DIR, evaluate, summary
+from .gate import decide, disagreements
+from .harness import HARNESS_DIR, copy_harness, harness_files, harness_hash, snapshot
 from .tasks import Task, load_tasks
 
 SHARED_PREFIXES = ("base.md", "plugins/")
@@ -100,7 +100,10 @@ Rules:
 - Diagnose ROOT CAUSES from the failures below, not symptoms. Cite task ids.
 - Fix location: a root cause seen only for {key} -> overlays/{key}.md or models/{key}.yaml.
   A root cause seen for two or more models (check the shared memory) -> base.md. Plugins are shared too.
-- Do not repeat changes the memory shows were already rejected unless you explain what is different.
+- Memory verdicts: ACCEPTED changes are already in the harness. PROMISING changes fixed failures or cut
+  cost but were not proven significant: build on or refine them rather than discarding the idea.
+  REJECTED changes showed no benefit or made things worse: do not repeat them unless you explain
+  what is different.
 - Never mention specific task names, file names or expected answers in the harness: fixes must generalize
   to unseen tasks (a held-out split is checked later).
 - Prefer small, targeted edits. Each candidate is independent and is applied to the CURRENT harness.
@@ -154,8 +157,8 @@ def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
     tasks = load_tasks("evolve")
     tmap = {t.id: t for t in tasks}
 
+    base_hash = harness_hash(HARNESS_DIR, key)
     base_results = evaluate(tasks, HARNESS_DIR, key, cfg, budget, log)
-    base_scores = per_task_scores(base_results)
     base_sum = summary(base_results)
     log(f"baseline {key}: {base_sum}")
     if all(r["score"] == 1 for r in base_results):
@@ -204,36 +207,121 @@ def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
             (cdir / rel).write_text(text)
         shared = any(rel.startswith(SHARED_PREFIXES) for rel in c["files"])
         check_models = cfg["models"] if (shared and opt["base_edits_check_all_models"]) else [key]
-        cis, ok = {}, True
-        for mk in check_models:
-            mb = base_scores if mk == key else per_task_scores(evaluate(tasks, HARNESS_DIR, mk, cfg, budget, log))
-            cs = per_task_scores(evaluate(tasks, cdir, mk, cfg, budget, log))
-            ci = paired_bootstrap(mb, cs, opt["bootstrap_samples"], opt["ci_level"])
-            cis[mk] = ci
-            # target model must improve with CI > 0; other models must not get worse on average
-            ok &= (ci["lo"] > 0) if mk == key else (ci["mean"] >= 0)
+        by_model = {mk: compare(tasks, HARNESS_DIR, cdir, mk, cfg, budget, log) for mk in check_models}
         rc_idx = c.get("root_cause", 0)
         rc_ref = rc_ids[rc_idx] if isinstance(rc_idx, int) and rc_idx < len(rc_ids) else str(rc_idx)
-        log(f"cand{i} ({c.get('fix_location')}): {cis} -> {'ACCEPT' if ok else 'reject'}")
-        outcomes.append({"i": i, "cand": c, "dir": cdir, "cis": cis, "ok": ok, "rc": rc_ref})
+        o = {"i": i, "cand": c, "dir": cdir, "by_model": by_model, "rc": rc_ref}
+        o["verdict"] = overall_verdict(o, key)
+        log(f"cand{i} ({c.get('fix_location')}): {o['verdict'].upper()} - {by_model[key]['reason']} | "
+            f"pass CI {by_model[key]['ci']} cost CI {by_model[key]['cost_ci']}")
+        outcomes.append(o)
 
-    winner = max((o for o in outcomes if o["ok"]), key=lambda o: o["cis"][key]["mean"], default=None)
+    winner = pick_winner(outcomes, key)
     for o in outcomes:
-        sim.append("attempt", key, root_cause=o["rc"], fix_location=o["cand"].get("fix_location"),
-                   rationale=o["cand"].get("rationale", ""), files=sorted(o["cand"]["files"]),
-                   ci=o["cis"][key], ci_by_model=o["cis"], accepted=o is winner, round=round_id)
+        record_attempt(o, key, round_id, accepted=o is winner)
     if winner:
-        snapshot()  # keep the pre-change version restorable
-        for rel, text in winner["cand"]["files"].items():
-            (HARNESS_DIR / rel).parent.mkdir(parents=True, exist_ok=True)
-            (HARNESS_DIR / rel).write_text(text)
-        snapshot()
+        apply_candidate(winner["dir"], winner["cand"]["files"])
         log(f"accepted cand{winner['i']} into harness/")
     (rdir / "outcome.json").write_text(json.dumps(
-        {"baseline": base_sum, "keep": keep,
-         "outcomes": [{"i": o["i"], "cis": o["cis"], "ok": o["ok"]} for o in outcomes],
+        {"baseline": base_sum, "base_harness": base_hash, "keep": keep,
+         "outcomes": [{"i": o["i"], "verdict": o["verdict"],
+                       "by_model": {mk: {k: v for k, v in d.items() if k in ("verdict", "reason", "ci", "cost_ci")}
+                                    for mk, d in o["by_model"].items()}} for o in outcomes],
          "accepted": winner["i"] if winner else None}, indent=2))
     return {"round": round_id, "accepted": winner["i"] if winner else None, "baseline": base_sum}
+
+
+def compare(tasks: list[Task], base_dir: Path, cand_dir: Path, mk: str, cfg: dict, budget: list[int] | None,
+            log=print, cache_only: bool = False) -> dict:
+    """Evaluate both harnesses, add extra rollouts where they disagree, and run the gate."""
+    opt, r = cfg["optimize"], cfg["eval"]["rollouts"]
+    b = evaluate(tasks, base_dir, mk, cfg, budget, log, cache_only=cache_only)
+    c = evaluate(tasks, cand_dir, mk, cfg, budget, log, cache_only=cache_only)
+    extra = opt.get("extra_rollouts_on_disagreement", 0)
+    dis = disagreements(b, c)
+    if extra and dis:
+        log(f"  {len(dis)} task(s) disagree ({', '.join(dis)}): +{extra} rollouts each on both sides")
+        sub = [t for t in tasks if t.id in dis]
+        b = [x for x in b if x["task"] not in dis] + evaluate(sub, base_dir, mk, cfg, budget, log, rollouts=r + extra, cache_only=cache_only)
+        c = [x for x in c if x["task"] not in dis] + evaluate(sub, cand_dir, mk, cfg, budget, log, rollouts=r + extra, cache_only=cache_only)
+    d = decide(b, c, opt)
+    d["base_summary"], d["cand_summary"] = summary(b), summary(c)
+    return d
+
+
+def overall_verdict(o: dict, key: str) -> str:
+    """Target model's verdict, downgraded if a shared edit makes another model worse on average."""
+    v = o["by_model"][key]["verdict"]
+    others_ok = all(d["ci"]["mean"] >= 0 for mk, d in o["by_model"].items() if mk != key)
+    if v == "accepted" and not others_ok:
+        return "promising"
+    return v
+
+
+def pick_winner(outcomes: list[dict], key: str) -> dict | None:
+    ok = [o for o in outcomes if o["verdict"] == "accepted"]
+    return max(ok, key=lambda o: (o["by_model"][key]["ci"]["mean"], -o["by_model"][key]["cost_ci"]["mean"]), default=None)
+
+
+def record_attempt(o: dict, key: str, round_id: str, accepted: bool) -> dict:
+    d = o["by_model"][key]
+    return sim.append(
+        "attempt", key, root_cause=o["rc"], fix_location=o["cand"].get("fix_location"),
+        rationale=o["cand"].get("rationale", ""), files=sorted(o["cand"]["files"]), cand=o["i"],
+        cand_dir=str(o["dir"].relative_to(RUNS_DIR.parent)), verdict=o["verdict"], reason=d["reason"],
+        accepted=accepted, ci=d["ci"], cost_ci=d["cost_ci"], fixed=d["fixed"], regressions=d["regressions"],
+        base_summary=d["base_summary"], cand_summary=d["cand_summary"],
+        by_model={mk: {"verdict": x["verdict"], "ci": x["ci"], "cost_ci": x["cost_ci"]} for mk, x in o["by_model"].items()},
+        round=round_id)
+
+
+def apply_candidate(cand_dir: Path, files) -> None:
+    """Copy a candidate's changed files into harness/, snapshotting before and after."""
+    snapshot()
+    for rel in files:
+        dest = HARNESS_DIR / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text((cand_dir / rel).read_text())
+    snapshot()
+
+
+def regate(round_id: str, cfg: dict, log=print) -> list[dict]:
+    """Re-score a past round's attempts with the current gate, from cached rollouts only (no API calls).
+    Updates their SIM records in place, keeping the original verdict as `original_verdict`."""
+    rdir = RUNS_DIR / "rounds" / round_id
+    outcome = json.loads((rdir / "outcome.json").read_text())
+    attempts = [r for r in sim.load() if r["kind"] == "attempt" and r.get("round") == round_id]
+    key = attempts[0]["model_key"]
+    tasks = load_tasks("evolve")
+    updated = []
+    for rec, out in zip(attempts, outcome["outcomes"]):
+        i = rec.get("cand", out["i"])
+        cdir = rdir / f"cand{i}"
+        files = sorted(rec.get("files", []))
+        shared = any(rel.startswith(SHARED_PREFIXES) for rel in files)
+        models = cfg["models"] if (shared and cfg["optimize"]["base_edits_check_all_models"]) else [key]
+        by_model = {mk: compare(tasks, HARNESS_DIR, cdir, mk, cfg, None, log, cache_only=True) for mk in models}
+        o = {"i": i, "by_model": by_model}
+        verdict = overall_verdict(o, key)
+        d = by_model[key]
+        orig = rec.get("original_verdict") or rec.get("verdict") or ("accepted" if rec.get("accepted") else "rejected")
+        changes = dict(verdict=verdict, reason=d["reason"], ci=d["ci"], cost_ci=d["cost_ci"], fixed=d["fixed"],
+                       regressions=d["regressions"], base_summary=d["base_summary"], cand_summary=d["cand_summary"],
+                       cand=i, cand_dir=str(cdir.relative_to(RUNS_DIR.parent)), original_verdict=orig,
+                       regated=time.strftime("%Y-%m-%dT%H:%M:%S"))
+        updated.append(sim.update(rec["id"], **changes))
+        log(f"cand{i}: {orig} -> {verdict.upper()} ({d['reason']})")
+    return updated
+
+
+def adopt(round_id: str, cand: int, note: str, log=print) -> dict:
+    """Manually adopt a candidate from a past round into harness/ and mark its SIM attempt."""
+    rec = next(r for r in sim.load() if r["kind"] == "attempt" and r.get("round") == round_id
+               and r.get("cand") == cand)
+    cdir = RUNS_DIR.parent / rec["cand_dir"]
+    apply_candidate(cdir, rec["files"])
+    log(f"adopted cand{cand} from {round_id}: {', '.join(rec['files'])}")
+    return sim.update(rec["id"], accepted=True, adopted=time.strftime("%Y-%m-%dT%H:%M:%S"), adopted_note=note)
 
 
 def carry_over(old_key: str, new_key: str, new_model: str) -> None:

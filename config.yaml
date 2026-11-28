@@ -13,6 +13,11 @@ optimize:
   keep_after_screen: 2       # how many survive the selector before anything runs
   bootstrap_samples: 5000
   ci_level: 0.95
+  # Gate (cris/gate.py): accept if pass rate is reliably higher, OR if no task got worse and the
+  # candidate is reliably cheaper by at least min_cost_reduction on cost_metric.
+  cost_metric: tokens        # tokens (output + reasoning) | steps | duration_s
+  min_cost_reduction: 0.05
+  extra_rollouts_on_disagreement: 2   # more rollouts, both sides, only on tasks whose scores differ
   # A base.md edit affects every model, so it must not regress the other models either.
   base_edits_check_all_models: true
 

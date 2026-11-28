@@ -58,11 +58,21 @@ uv run pytest                                       # cris's own unit tests
 2. The proposer (default `claude -p`, outside Go) gets the harness files, digests of failed rollouts
    (tool trace, diff, check output) and the whole shared memory. It returns root causes and K candidate edits.
 3. The selector screens the candidates down to M before anything runs.
-4. Each survivor is evaluated on the evolve split and compared to the baseline with a paired bootstrap
-   over tasks. It is accepted only if the CI lower bound is above 0. Edits to `base.md` or a plugin are
-   also run on every other model and must not lower their mean score.
-5. Root causes and attempts are written to `sim/sim.jsonl`, the winner is copied into `harness/`, and a
-   snapshot is taken.
+4. Each survivor is evaluated on the evolve split against the current harness. Tasks where the two
+   disagree get `extra_rollouts_on_disagreement` more rollouts on both sides. The gate (`cris/gate.py`)
+   then gives a verdict:
+   - **accepted**: the paired-bootstrap CI on pass rate is above 0, OR no task got worse and the
+     candidate is reliably cheaper (CI on the relative change in `cost_metric` below 0 and at
+     least `min_cost_reduction`).
+   - **promising**: not proven, but the pass rate is not lower and it fixed failures or cut cost.
+     The proposer is told to build on these.
+   - **rejected**: no benefit, or worse.
+   Edits to `base.md` or a plugin are also run on every other model and must not lower their mean.
+5. Root causes and attempts (verdict, both CIs, fixed and regressed tasks, before/after metrics) go
+   to `sim/sim.jsonl`. The best accepted candidate is copied into `harness/`, with snapshots taken.
+
+`cris regate <round>` re-scores a past round with the current gate from cached rollouts only. It
+makes no API calls. `cris adopt <round> <cand>` applies a candidate by hand and marks it in SIM.
 
 Fix-location rule: a root cause seen in one model is fixed in its overlay or params. A root cause seen
 in two or more models is fixed in `base.md`.

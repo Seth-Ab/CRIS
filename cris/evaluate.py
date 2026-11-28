@@ -32,24 +32,31 @@ def _cached(key: str, hh: str) -> dict[tuple[str, int], dict]:
 
 
 def evaluate(tasks: list[Task], hdir: Path, key: str, cfg: dict, budget: list[int] | None = None,
-             log=print) -> list[dict]:
-    """Returns one record per (task, rollout). Reuses cached rollouts of the same harness hash.
+             log=print, rollouts: int | None = None, cache_only: bool = False) -> list[dict]:
+    """Returns one record per (task, rollout index). Reuses cached rollouts of the same harness hash.
 
     `budget` is a one-element list of remaining rollouts, shared across calls in one command.
+    `rollouts` overrides eval.rollouts (used to add extra rollouts on chosen tasks).
+    `cache_only=True` never launches OpenCode: it returns whatever is cached and logs what is missing.
     """
     ev = cfg["eval"]
+    n_roll = rollouts or ev["rollouts"]
     hh = harness_hash(hdir, key)
     cache = _cached(key, hh)
-    wanted = {(t.id, i) for t in tasks for i in range(ev["rollouts"])}
+    wanted = {(t.id, i) for t in tasks for i in range(n_roll)}
     cache = {k: v for k, v in cache.items() if k in wanted}
-    todo = [(t, i) for t in tasks for i in range(ev["rollouts"]) if (t.id, i) not in cache]
+    todo = [(t, i) for t in tasks for i in range(n_roll) if (t.id, i) not in cache]
+    if cache_only:
+        if todo:
+            log(f"[{key} {hh}] cache-only: {len(todo)} rollout(s) not cached, skipped")
+        return [cache[(t.id, i)] for t in tasks for i in range(n_roll) if (t.id, i) in cache]
     if budget is not None:
         if len(todo) > budget[0]:
             raise BudgetExceeded(f"need {len(todo)} rollouts, {budget[0]} left in this command's cap")
         budget[0] -= len(todo)
-    log(f"[{key} {hh}] {len(tasks)} tasks x {ev['rollouts']} rollouts: {len(cache)} cached, {len(todo)} to run")
+    log(f"[{key} {hh}] {len(tasks)} tasks x {n_roll} rollouts: {len(cache)} cached, {len(todo)} to run")
     out_root = RUNS_DIR / "rollouts"
-    results = [cache[(t.id, i)] for t in tasks for i in range(ev["rollouts"]) if (t.id, i) in cache]
+    results = [cache[(t.id, i)] for t in tasks for i in range(n_roll) if (t.id, i) in cache]
     RUNS_DIR.mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=ev["concurrency"]) as pool:
         futs = {pool.submit(run_rollout, t, hdir, key, i, out_root, ev["timeout_s"]): (t, i) for t, i in todo}
@@ -81,6 +88,8 @@ def summary(results: list[dict]) -> dict:
         "mean_steps": round(sum(r["steps"] for r in results) / n, 1),
         "tool_error_rate": round(sum(r["tool_errors"] for r in results) / max(1, sum(r["tool_calls"] for r in results)), 3),
         "ran_tests_rate": round(sum(r["ran_tests"] for r in results) / n, 3),
+        "mean_tokens": round(sum(r["tokens_out"] + r["tokens_reasoning"] for r in results) / n),
+        "mean_duration_s": round(sum(r["duration_s"] for r in results) / n, 1),
         "timeouts": sum(r["timed_out"] for r in results),
         "errors": sum(bool(r["error"]) for r in results),
     }

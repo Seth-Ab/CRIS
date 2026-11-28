@@ -43,6 +43,13 @@ def main(argv: list[str] | None = None) -> int:
     o = sub.add_parser("optimize", help="run CRSI rounds (one model at a time)")
     o.add_argument("--model", default="all"); o.add_argument("--rounds", type=int, default=1)
 
+    rg = sub.add_parser("regate", help="re-score a past round with the current gate (cached rollouts only, no API calls)")
+    rg.add_argument("round")
+
+    ad = sub.add_parser("adopt", help="copy a past round's candidate into harness/ and mark it in SIM")
+    ad.add_argument("round"); ad.add_argument("cand", type=int)
+    ad.add_argument("--note", default="adopted manually")
+
     sub.add_parser("sim", help="print the shared memory")
     sub.add_parser("report", help="pass rate per model x harness version x split")
 
@@ -84,6 +91,12 @@ def main(argv: list[str] | None = None) -> int:
                 for mk in _models(a.model, cfg):
                     print(f"=== round {n + 1}/{a.rounds}: {mk} ===")
                     print(json.dumps(run_round(mk, cfg, budget)))
+        elif a.cmd == "regate":
+            from .optimize import regate
+            regate(a.round, cfg)
+        elif a.cmd == "adopt":
+            from .optimize import adopt
+            adopt(a.round, a.cand, a.note)
         elif a.cmd == "sim":
             print(sim.render_for_prompt(sim.load(), limit=10_000))
         elif a.cmd == "report":
