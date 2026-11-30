@@ -6,7 +6,7 @@ eval:
   rollouts: 2                # per task per harness; paired comparison does the statistics
   concurrency: 3             # parallel opencode runs; keep under your provider's rate limits
   timeout_s: 600             # hard kill per rollout
-  max_rollouts_per_command: 400   # safety cap so one command can't burn the 5-hour quota
+  max_rollouts_per_command: 400   # safety cap so one command can't burn a usage cap or API budget
 
 optimize:
   candidates: 4              # proposals per round
@@ -16,8 +16,16 @@ optimize:
   # Gate (cris/gate.py): accept if pass rate is reliably higher, OR if no task got worse and the
   # candidate is reliably cheaper by at least min_cost_reduction on cost_metric.
   cost_metric: tokens        # tokens (output + reasoning) | steps | duration_s
-  min_cost_reduction: 0.05
+  # Noise floor (2026-11-30): an unchanged harness moved tokens +16% (CI -4%..+46%) between two
+  # batches, so a cost win must clear a real margin.
+  min_cost_reduction: 0.15
   extra_rollouts_on_disagreement: 2   # more rollouts, both sides, only on tasks whose scores differ
+  # A task counts as "fixed" only if the candidate passed all of >= min_fix_rollouts runs and the
+  # baseline passed at most half of >= min_fix_rollouts. With rollouts 2 + 2 extra this is reachable.
+  min_fix_rollouts: 3
+  # Tasks that flip with no harness change. They stay in the pass-rate CI but never count as
+  # fixed or regressed. dijkstra-ties went 0/2 -> 2/2 on the unchanged seed harness.
+  flaky_tasks: [dijkstra-ties]
   # A base.md edit affects every model, so it must not regress the other models either.
   base_edits_check_all_models: true
 

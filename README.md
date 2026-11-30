@@ -68,13 +68,24 @@ The gate is in `cris/gate.py`, and its thresholds are in `config.yaml` under `op
 
 | Verdict | Rule | What happens |
 |---|---|---|
-| **accepted** | Pass rate is reliably higher (paired-bootstrap 95% CI over tasks, lower bound > 0), **or** no task got worse and the edit is reliably cheaper (≥ 5% fewer output + reasoning tokens, CI below 0) | Copied into `harness/`, with snapshots taken before and after |
-| **promising** | Not proven, but pass rate is not lower and the edit fixed failures or cut cost | Recorded. The proposer is told to refine it rather than drop the idea |
+| **accepted** | Pass rate is reliably higher (paired-bootstrap 95% CI over tasks, lower bound > 0), **or** no task got worse and the edit is reliably cheaper (≥ 15% fewer output + reasoning tokens, CI below 0) | Copied into `harness/`, with snapshots taken before and after |
+| **promising** | Not proven, but pass rate is not lower and the edit made a *solid* fix or cut cost ≥ 15% | Recorded. The proposer is told to refine it rather than drop the idea |
 | **rejected** | No benefit, or worse | Recorded. The proposer won't repeat it without a new argument |
 
-Why three verdicts: a strict accept/reject gate can't see a real fix when the baseline is already strong.
-That is what happened in round 1 (below), and a binary gate would have taught the memory to avoid a fix
-that worked.
+Why three verdicts: a strict accept/reject gate can't see a real fix when the baseline is already strong,
+and would teach the memory to avoid ideas that might work.
+
+**Guarding against noise.** Rerunning an *unchanged* harness flipped two tasks and moved tokens by +16%,
+and the first version of the gate called that "promising" (see results below). So:
+
+- A task counts as **fixed** only if the candidate passed all of at least 3 runs and the baseline passed
+  at most half of at least 3 (`min_fix_rollouts`). Tasks where the two sides disagree get 2 extra runs
+  each, so this is reachable.
+- Tasks known to flip on their own (`flaky_tasks`, currently dijkstra-ties) never count as fixed or
+  regressed. They still count in the pass-rate CI.
+- A cost win needs at least a 15% cut (`min_cost_reduction`).
+- `cris regate` compares each candidate with the baseline the round started from (saved in the round's
+  `base/` folder), using only the runs both sides have.
 
 ## Results so far
 
@@ -92,10 +103,40 @@ that worked.
 - **The fix:** a GLM overlay that treats the docstrings as the full spec, writes a complete implementation
   in the first few tool calls, verifies once and briefly, and then stops. See `harness/overlays/glm.md`.
 - **The verdict:** *promising*, not *accepted*. With 13 of 15 tasks already passing, only 2 tasks could
-  move. The token saving (−19%) had a CI of [−37%, +4%]. The overlay was adopted by hand and recorded as
+  move. The token saving (−19%) had a CI of [−37%, +3%]. The overlay was adopted by hand and recorded as
   such in memory.
-- **Not done yet:** the held-out check of the adopted overlay, and Kimi's first round. In Kimi's round the
-  proposer will see GLM's history.
+
+**Held-out check** (2026-11-30, 15 held-out tasks the optimizer never saw × 2 runs):
+
+| Harness | Passed | Mean steps | Output tokens / run |
+|---|---|---|---|
+| Seed | 28/30 | 10.8 | 26.5k |
+| **Write-first overlay** | **29/30** | **9.7** | **18.8k** |
+
+The gate says **accepted**: no task got worse, and tokens fell 28% (CI −42% to −10%). Only one task
+(glob-match) flipped, so this is an efficiency result, not an accuracy one.
+
+**Noise floor** (2026-11-30): the *unchanged* seed harness, run twice more on the evolve tasks.
+
+| Seed harness | Passed | Mean steps | Output tokens / run |
+|---|---|---|---|
+| First 2 runs | 27/30 | 13.0 | 23.8k |
+| Next 2 runs (nothing changed) | 29/29 | 13.6 | 27.3k (+16%, CI −4% to +46%) |
+
+With nothing changed, dijkstra-ties went 0/2 → 2/2 and lcs-diff 1/2 → 2/2. Those are the same two tasks
+round 1 credited to the write-first overlay.
+
+**What we know now:**
+
+- **Round 1's pass-rate gain (27/30 → 30/30) was chance.** dijkstra-ties is a flaky task.
+- **The efficiency gain is real.** Steps and tokens fell on evolve and on held-out, against a noise floor
+  that moved them the other way. The adopted overlay does the same work with about a quarter fewer
+  tokens.
+- **The gate was too easy to impress.** It has been tightened (see the gate section above), and the
+  results are recorded in the shared memory, with dijkstra-ties and lcs-diff marked as flaky.
+- **The tasks are too easy to show accuracy gains.** GLM passes 90–100% of them either way. Harder tasks
+  come before the next optimize round, and before Kimi's first round, in which the proposer will see
+  GLM's history.
 
 ## Tasks
 
@@ -179,6 +220,7 @@ uv run cris report                                   # pass rate per model x har
 uv run cris sim                                      # read the shared memory
 uv run cris regate <round>                           # re-score a past round from cache (no API calls)
 uv run cris adopt <round> <cand>                     # apply a candidate by hand
+uv run python scripts/heldout_noise.py               # held-out check + noise floor for GLM (90 runs)
 uv run cris render kimi /tmp/look                    # inspect a rendered agent
 uv run pytest                                        # cris's own unit tests
 ```
@@ -197,7 +239,7 @@ uv run pytest                                        # cris's own unit tests
 
 ## Roadmap
 
-1. Held-out check of the adopted GLM overlay.
+1. ~~Held-out check of the adopted GLM overlay~~ and noise floor: done 2026-11-30 (see results).
 2. Harder evolve tasks: a baseline around 50–70% gives the gate room to see improvements.
 3. Kimi round 1. If Kimi shows the same root cause, the write-first rule moves into `base.md`.
 4. More models (MiniMax, Qwen, DeepSeek) and carry-over when new versions ship.

@@ -4,17 +4,24 @@ Where cris stands, what would prove it works, and where a SIM/CRSI loop could be
 
 ## Is it working so far?
 
-**Honestly: not proven yet. We have one plausible, cheap win and no evidence of *recursive* improvement.**
+**Honestly: not proven yet. We have one confirmed efficiency win, no accuracy win, and no evidence of
+*recursive* improvement.**
 
-What round 1 actually shows (GLM-5.3, 15 evolve tasks × 2 runs):
+> **Update 2026-11-30.** The held-out check and the noise floor (experiments 1 and 2) are done. The
+> adopted overlay generalizes as an efficiency gain: on held-out tasks it passed 29/30 vs 28/30 with
+> 28% fewer tokens (CI −42% to −10%), and the gate accepted it. But the noise floor showed that an
+> unchanged harness also "fixes" dijkstra-ties and lcs-diff, so round 1's pass-rate gain was chance.
+> The gate has been tightened. The table below is updated.
+
+What round 1 and the follow-up checks show (GLM-5.3, 15 evolve + 15 held-out tasks × 2 runs):
 
 | Claim | Evidence | Strength |
 |---|---|---|
 | The pipeline works end to end | 92 runs, 38 validated tasks, gate, memory, re-scoring | **Solid** |
 | The diagnosis was right | GLM's failures all came from deliberating instead of writing; the trace evidence is unambiguous | **Solid**, but a human reading one trace would have found it |
-| The fix improves pass rate | 27/30 → 30/30, but only 2 tasks moved. dijkstra-ties went 0/2 → 2/2 in both candidates. lcs-diff went 1/2 → 2/2, and its baseline failure was a 9-minute silent stall that may have been the provider, not the harness | **Weak**: roughly one task's worth of real signal |
-| The fix makes GLM more efficient | Steps −28%, median time −41%, tokens −19% (CI [−37%, +4%]) | **Moderate** for steps, which are behavioural. Weak for time and tokens, which drift with provider load |
-| It generalizes | The held-out check has not been run | **Unknown** |
+| The fix improves pass rate | 27/30 → 30/30 on evolve, but an *unchanged* harness went 27/30 → 29/29 on the same tasks, flipping the same two (dijkstra-ties, lcs-diff). Held-out: 28/30 → 29/30 | **None**: within the noise floor |
+| The fix makes GLM more efficient | Evolve: steps 12.6 → 9.1, tokens −19%. Held-out: steps 10.8 → 9.7, tokens −28% (CI −42% to −10%). The noise floor moved steps +5% and tokens +16% | **Solid**: it holds on unseen tasks and runs against the direction of noise |
+| It generalizes | Held-out gate verdict: accepted (no task worse, reliably cheaper) | **Solid for efficiency** |
 | Memory makes later rounds better | Only one round on one model | **Untested**: this is the core thesis |
 
 Three caveats matter more than the numbers:
@@ -36,8 +43,8 @@ Run these in order. Each has a clear bar.
 
 | # | Experiment | Cost | Success bar | If it fails |
 |---|---|---|---|---|
-| 1 | Held-out check of the adopted GLM overlay | ~60 runs | Not lower than the seed on held-out; ideally fewer steps | The overlay overfit; revert it |
-| 2 | Noise floor: rerun the seed harness on evolve | ~30 runs | Tells us how many tasks flip on pure noise | Without it, every gate verdict is suspect |
+| 1 | ✅ Held-out check of the adopted GLM overlay | 60 runs | Not lower than the seed on held-out; ideally fewer steps | **Passed**: 29/30 vs 28/30, −28% tokens |
+| 2 | ✅ Noise floor: rerun the seed harness on evolve | 30 runs | Tells us how many tasks flip on pure noise | **Done**: 2 tasks flip and tokens swing ±20–40% by chance; gate tightened |
 | 3 | Harder, realistic task set (see application 1) | Authoring time | Seed baseline of 40–70% on both models | Stay on synthetic tasks and expect small gains |
 | 4 | Kimi round 1, with GLM's memory visible | ~90 runs | The proposer reuses or refines a GLM lesson, or finds a Kimi-specific one GLM didn't have | If Kimi's fixes are generic too, per-model tuning adds little |
 | 5 | Human control: a person spends 30 minutes writing an overlay from the same traces | ~60 runs | The loop's harness matches or beats the human one on held-out | If a human wins easily, the loop is a measurement tool, not an optimizer |
@@ -164,8 +171,8 @@ generate enough rounds to measure.
 
 ## Recommended path
 
-1. **Now (cheap, decisive):** experiments 1 and 2, the held-out check and the noise floor. They tell us
-   whether round 1 was real.
+1. ~~**Now (cheap, decisive):** experiments 1 and 2, the held-out check and the noise floor.~~ Done:
+   round 1 was real for efficiency and chance for accuracy.
 2. **Next:** build application 1, real-repo tasks. That fixes the ceiling and relevance problems at once.
    Then run experiment 4 (Kimi) on those tasks.
 3. **In parallel, low effort:** applications 2 (routing) and 3 (upgrade CI). They are valuable even if

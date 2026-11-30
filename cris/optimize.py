@@ -158,6 +158,9 @@ def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
     tmap = {t.id: t for t in tasks}
 
     base_hash = harness_hash(HARNESS_DIR, key)
+    # Keep the round's own baseline: harness/ changes once a candidate is accepted or adopted,
+    # and regate must compare against what this round actually started from.
+    copy_harness(HARNESS_DIR, rdir / "base")
     base_results = evaluate(tasks, HARNESS_DIR, key, cfg, budget, log)
     base_sum = summary(base_results)
     log(f"baseline {key}: {base_sum}")
@@ -244,9 +247,19 @@ def compare(tasks: list[Task], base_dir: Path, cand_dir: Path, mk: str, cfg: dic
         sub = [t for t in tasks if t.id in dis]
         b = [x for x in b if x["task"] not in dis] + evaluate(sub, base_dir, mk, cfg, budget, log, rollouts=r + extra, cache_only=cache_only)
         c = [x for x in c if x["task"] not in dis] + evaluate(sub, cand_dir, mk, cfg, budget, log, rollouts=r + extra, cache_only=cache_only)
+    if cache_only:
+        b, c = _matched(b, c)
     d = decide(b, c, opt)
     d["base_summary"], d["cand_summary"] = summary(b), summary(c)
     return d
+
+
+def _matched(b: list[dict], c: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Keep only (task, rollout) pairs present on both sides. From cache, one side can have runs
+    the other lacks (e.g. later noise-floor runs of the baseline), which would bias the comparison."""
+    both = {(x["task"], x["rollout"]) for x in b} & {(x["task"], x["rollout"]) for x in c}
+    return ([x for x in b if (x["task"], x["rollout"]) in both],
+            [x for x in c if (x["task"], x["rollout"]) in both])
 
 
 def overall_verdict(o: dict, key: str) -> str:
@@ -293,6 +306,12 @@ def regate(round_id: str, cfg: dict, log=print) -> list[dict]:
     attempts = [r for r in sim.load() if r["kind"] == "attempt" and r.get("round") == round_id]
     key = attempts[0]["model_key"]
     tasks = load_tasks("evolve")
+    base_dir = rdir / "base"
+    if not base_dir.exists():
+        raise FileNotFoundError(f"{base_dir} is missing: copy the harness this round started from there "
+                                "(e.g. from harness/.history/<snapshot>) before regating")
+    if outcome.get("base_harness") and harness_hash(base_dir, key) != outcome["base_harness"]:
+        raise ValueError(f"{base_dir} does not match the round's base harness {outcome['base_harness']}")
     updated = []
     for rec, out in zip(attempts, outcome["outcomes"]):
         i = rec.get("cand", out["i"])
@@ -300,7 +319,7 @@ def regate(round_id: str, cfg: dict, log=print) -> list[dict]:
         files = sorted(rec.get("files", []))
         shared = any(rel.startswith(SHARED_PREFIXES) for rel in files)
         models = cfg["models"] if (shared and cfg["optimize"]["base_edits_check_all_models"]) else [key]
-        by_model = {mk: compare(tasks, HARNESS_DIR, cdir, mk, cfg, None, log, cache_only=True) for mk in models}
+        by_model = {mk: compare(tasks, base_dir, cdir, mk, cfg, None, log, cache_only=True) for mk in models}
         o = {"i": i, "by_model": by_model}
         verdict = overall_verdict(o, key)
         d = by_model[key]
