@@ -34,3 +34,16 @@ def test_extract_json_and_allowed():
     assert extract_json('x {"a": 1} y') == {"a": 1}
     assert _allowed("overlays/glm.md", "glm") and not _allowed("overlays/kimi.md", "glm")
     assert _allowed("base.md", "glm") and not _allowed("../config.yaml", "glm")
+
+
+def test_eval_settings_per_model():
+    import pytest
+    from cris.evaluate import eval_settings
+    cfg = {"eval": {"rollouts": 2, "concurrency": 3, "timeout_s": 600,
+                    "per_model": {"slow": {"concurrency": 1, "timeout_s": 2400}}}}
+    assert eval_settings(cfg, "slow") == {"rollouts": 2, "concurrency": 1, "timeout_s": 2400}
+    assert eval_settings(cfg, "glm") == {"rollouts": 2, "concurrency": 3, "timeout_s": 600}
+    assert eval_settings({"eval": {"concurrency": 3}}, "glm") == {"concurrency": 3}
+    cfg["eval"]["per_model"]["slow"]["rollouts"] = 1
+    with pytest.raises(ValueError):
+        eval_settings(cfg, "slow")

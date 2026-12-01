@@ -7,6 +7,11 @@ eval:
   concurrency: 3             # parallel opencode runs; keep under your provider's rate limits
   timeout_s: 600             # hard kill per rollout
   max_rollouts_per_command: 400   # safety cap so one command can't burn a usage cap or API budget
+  # Per-model overrides of timeout_s and concurrency only (see eval_settings in cris/evaluate.py).
+  # Example for a slow local server (one GPU, ~10-15 tok/s), uncomment once that model is in `models`:
+  # per_model:
+  #   bonsai: {concurrency: 1, timeout_s: 2400}
+  per_model: {}
 
 optimize:
   candidates: 4              # proposals per round

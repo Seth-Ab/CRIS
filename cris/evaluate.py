@@ -26,6 +26,24 @@ def load_results() -> list[dict]:
     return [json.loads(l) for l in RESULTS.read_text().splitlines() if l.strip()]
 
 
+# Run settings a model may override in config.yaml under eval.per_model.<key>. They are
+# infrastructure (a slow local server needs longer timeouts and no parallel runs), so they live in
+# config.yaml, not in harness/models/<key>.yaml: they don't change the harness hash and the
+# proposer can't edit them.
+PER_MODEL_KEYS = ("timeout_s", "concurrency")
+
+
+def eval_settings(cfg: dict, key: str) -> dict:
+    """cfg["eval"] with eval.per_model.<key> overrides applied (only PER_MODEL_KEYS)."""
+    ev = dict(cfg["eval"])
+    over = (ev.pop("per_model", None) or {}).get(key) or {}
+    bad = set(over) - set(PER_MODEL_KEYS)
+    if bad:
+        raise ValueError(f"eval.per_model.{key}: unsupported key(s) {sorted(bad)}; allowed: {PER_MODEL_KEYS}")
+    ev.update(over)
+    return ev
+
+
 def _cached(key: str, hh: str) -> dict[tuple[str, int], dict]:
     return {(r["task"], r["rollout"]): r for r in load_results()
             if r["model_key"] == key and r["harness"] == hh and not r.get("error")}
@@ -39,7 +57,7 @@ def evaluate(tasks: list[Task], hdir: Path, key: str, cfg: dict, budget: list[in
     `rollouts` overrides eval.rollouts (used to add extra rollouts on chosen tasks).
     `cache_only=True` never launches OpenCode: it returns whatever is cached and logs what is missing.
     """
-    ev = cfg["eval"]
+    ev = eval_settings(cfg, key)
     n_roll = rollouts or ev["rollouts"]
     hh = harness_hash(hdir, key)
     cache = _cached(key, hh)
