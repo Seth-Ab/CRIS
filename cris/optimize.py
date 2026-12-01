@@ -98,8 +98,7 @@ ev.system / ev.messages / ev.tools / ev.options, and ctx.tool.hook("execute.befo
 
 Rules:
 - Diagnose ROOT CAUSES from the failures below, not symptoms. Cite task ids.
-- Fix location: a root cause seen only for {key} -> overlays/{key}.md or models/{key}.yaml.
-  A root cause seen for two or more models (check the shared memory) -> base.md. Plugins are shared too.
+{fix_rule}
 - Memory verdicts: ACCEPTED changes are already in the harness. PROMISING changes fixed failures or cut
   cost but were not proven significant: build on or refine them rather than discarding the idea.
   REJECTED changes showed no benefit or made things worse: do not repeat them unless you explain
@@ -145,8 +144,24 @@ seen in only one model.
 Reply with ONE ```json block: {{"keep": [<candidate indices>], "notes": "..."}}"""
 
 
-def _allowed(rel: str, key: str) -> bool:
-    return rel in ("base.md", f"overlays/{key}.md", f"models/{key}.yaml") or rel.startswith("plugins/")
+FIX_RULE_SHARED = """- Fix location: a root cause seen only for {key} -> overlays/{key}.md or models/{key}.yaml.
+  A root cause seen for two or more models (check the shared memory) -> base.md. Plugins are shared too."""
+FIX_RULE_LOCAL = """- Fix location: overlays/{key}.md or models/{key}.yaml ONLY. base.md and plugins are shared by every
+  model and are frozen for {key} right now; candidates that edit them are discarded. Lessons from other
+  models in the memory may not transfer to {key}: treat them as hints, not evidence."""
+
+
+def shared_edits_ok(cfg: dict, key: str) -> bool:
+    """May `key` propose base.md/plugin edits? optimize.shared_edit_models lists the models that may;
+    unset means every model may (the original behaviour), [] freezes the shared files for everyone."""
+    allowed = cfg["optimize"].get("shared_edit_models")
+    return allowed is None or key in allowed
+
+
+def _allowed(rel: str, key: str, shared_ok: bool = True) -> bool:
+    if rel in (f"overlays/{key}.md", f"models/{key}.yaml"):
+        return True
+    return shared_ok and (rel == "base.md" or rel.startswith("plugins/"))
 
 
 def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
@@ -171,8 +186,10 @@ def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
     from .harness import model_params
     files = harness_files(HARNESS_DIR, key)
     memory = sim.render_for_prompt(sim.load())
+    shared_ok = shared_edits_ok(cfg, key)
     prompt = PROPOSER_PROMPT.format(
         key=key, model=model_params(HARNESS_DIR, key)["model"], k=opt["candidates"],
+        fix_rule=(FIX_RULE_SHARED if shared_ok else FIX_RULE_LOCAL).format(key=key),
         files="\n\n".join(f"--- {rel} ---\n{text}" for rel, text in files.items()),
         summary=json.dumps(base_sum), memory=memory, digests=failure_digests(base_results, tmap))
     (rdir / "proposer_prompt.md").write_text(prompt)
@@ -188,7 +205,7 @@ def run_round(key: str, cfg: dict, budget: list[int], log=print) -> dict:
         rc_ids.append(rec["id"])
     cands = proposal.get("candidates", [])
     for c in cands:
-        c["files"] = {rel: txt for rel, txt in c.get("files", {}).items() if _allowed(rel, key)}
+        c["files"] = {rel: txt for rel, txt in c.get("files", {}).items() if _allowed(rel, key, shared_ok)}
 
     sel_raw = call_llm(cfg["selector"], SELECTOR_PROMPT.format(
         key=key, m=opt["keep_after_screen"], memory=memory,

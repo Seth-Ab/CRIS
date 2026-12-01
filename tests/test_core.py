@@ -34,6 +34,17 @@ def test_extract_json_and_allowed():
     assert extract_json('x {"a": 1} y') == {"a": 1}
     assert _allowed("overlays/glm.md", "glm") and not _allowed("overlays/kimi.md", "glm")
     assert _allowed("base.md", "glm") and not _allowed("../config.yaml", "glm")
+    # shared files frozen: own overlay/params still allowed, base.md and plugins not
+    assert _allowed("overlays/glm.md", "glm", False) and _allowed("models/glm.yaml", "glm", False)
+    assert not _allowed("base.md", "glm", False) and not _allowed("plugins/x/index.ts", "glm", False)
+
+
+def test_shared_edit_models():
+    from cris.optimize import shared_edits_ok
+    assert shared_edits_ok({"optimize": {}}, "bonsai")
+    assert not shared_edits_ok({"optimize": {"shared_edit_models": []}}, "glm")
+    cfg = {"optimize": {"shared_edit_models": ["glm"]}}
+    assert shared_edits_ok(cfg, "glm") and not shared_edits_ok(cfg, "bonsai")
 
 
 def test_eval_settings_per_model():

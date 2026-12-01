@@ -1,6 +1,6 @@
 # cris configuration. Per-model harness settings live in harness/models/<key>.yaml.
 
-models: [glm, kimi]          # keys into harness/models/ and harness/overlays/
+models: [glm, kimi, bonsai]          # keys into harness/models/ and harness/overlays/
 
 eval:
   rollouts: 2                # per task per harness; paired comparison does the statistics
@@ -8,10 +8,9 @@ eval:
   timeout_s: 600             # hard kill per rollout
   max_rollouts_per_command: 400   # safety cap so one command can't burn a usage cap or API budget
   # Per-model overrides of timeout_s and concurrency only (see eval_settings in cris/evaluate.py).
-  # Example for a slow local server (one GPU, ~10-15 tok/s), uncomment once that model is in `models`:
-  # per_model:
-  #   bonsai: {concurrency: 1, timeout_s: 2400}
-  per_model: {}
+  # bonsai runs on a slow local llama.cpp server (one slot, ~13 tok/s generation, ~58 tok/s prefill).
+  per_model:
+    bonsai: {concurrency: 1, timeout_s: 2400}
 
 optimize:
   candidates: 4              # proposals per round
@@ -33,6 +32,11 @@ optimize:
   flaky_tasks: [dijkstra-ties]
   # A base.md edit affects every model, so it must not regress the other models either.
   base_edits_check_all_models: true
+  # Models allowed to propose base.md/plugin edits (shared by every model). [] freezes them for everyone;
+  # delete the key to allow all. Frozen 2026-11-30 while bonsai gets its baseline: a shared edit would
+  # invalidate bonsai's cached results and, with bonsai in `models`, cost ~6 h of bonsai runs to check.
+  # Revisit once each model has a few rounds and the memory shows a root cause that really spans models.
+  shared_edit_models: []
 
 # Proposer and selector run separately from the evaluated models, so their API budget is spent only on rollouts.
 # The prompt is written to stdin; the command must print the model's reply on stdout.
